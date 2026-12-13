@@ -1,0 +1,42 @@
+#!/usr/bin/env -S scala-cli shebang
+
+//> using dep "com.mchange:mchange-commons-java:0.7.1"
+//> using dep "com.lihaoyi::os-lib:0.11.10"
+//> using jvm 21
+
+import java.io.*
+import scala.util.Using
+import com.mchange.v2.csv.FastCsvUtils.{csvReadLine, csvSplitLine}
+
+import scala.Console
+
+if (args.length != 1) then
+  Console.err.println("import-wordpress-subscriptions <wordpress-subscriptions-csv-file>");
+  System.exit(-1)
+
+Using.resource(new BufferedReader(new FileReader(args(0)))): br => 
+  var line = csvReadLine(br)
+  var subscribed = 0
+  var unconfirmed = 0
+  var errs = 0
+  while line != null do
+    try
+      val items = csvSplitLine(line)
+      if items(2).trim() == "Confirmed" then
+        val l = "./feedletter" :: "subscribe" :: "--subscribable-name" :: "interfluidity-drafts" :: "--e-mail" :: items(0).trim :: "--display-name" :: items(1).trim :: Nil
+        //Console.println(l.mkString(" "))
+        os.call(l, destroyOnExit = false)
+        subscribed += 1
+      else
+        Console.println("Skipping unconfirmed: " + line)
+        unconfirmed += 1
+    catch
+      case e : Exception =>
+        Console.println("Exception while processing line:")
+        Console.println("  Exception " + e)
+        Console.println("  Line " + line)
+        errs += 1
+    line = csvReadLine(br)
+  Console.println(s"Subscribed ${subscribed} records, skipped ${unconfirmed} unconfirmed records, skipped ${errs} on error.")
+
+
